@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لعبة المطاردة GPS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #fff; }
+    #panel { padding: 12px; display: grid; gap: 8px; background: #1e293b; }
+    button, input, select { padding: 10px; border-radius: 8px; border: none; font-size: 15px; }
+    button { background: #16a34a; color: #fff; font-weight: bold; cursor: pointer; }
+    button.radius-btn { background: #334155; }
+    button.radius-btn.active { background: #2563eb; }
+    #map { height: 60vh; width: 100%; }
+    #statusBar { padding: 10px; text-align: center; font-weight: bold; background: #020617; }
+    .row { display: flex; gap: 6px; }
+    .row > * { flex: 1; }
+  </style>
+</head>
+<body>
+  <div id="statusBar">الحالة: في الانتظار | الرادار: --</div>
+
+  <div id="panel">
+    <div class="row">
+      <input id="playerName" placeholder="اسمك" />
+      <input id="roomCode" placeholder="كود الغرفة (مثال: 1234)" />
+    </div>
+    <div class="row">
+      <select id="playerRole">
+        <option value="runner">هارب</option>
+        <option value="hunter">مطارد / حكم</option>
+      </select>
+      <button id="joinBtn">دخول / إنشاء غرفة</button>
+    </div>
+    <div class="row">
+      <button class="radius-btn" data-r="100">100 متر</button>
+      <button class="radius-btn active" data-r="200">200 متر</button>
+      <button class="radius-btn" data-r="300">300 متر</button>
+    </div>
+    <button id="startBtn" style="background:#eab308; color:#000;">بدء الجولة (للمضيف)</button>
+  </div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
