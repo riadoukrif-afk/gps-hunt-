@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const SUPABASE_URL =  'https://ehrvjkxlmbopcjilseocl.supabase.co';
-const SUPABASE_ANON_KEY='sb_publishable_EEWA6DKPVmLGzoIQuQDrgg_TzYA1qRk';
+const SUPABASE_URL = 'https://ehrvjkxlmbopcjilseocl.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_EEWA6DKPVmLGzoIQuQDrgg_TzYA1qRk';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const CYCLE_MS = 40000; // كل 40 ثانية
@@ -19,14 +19,54 @@ const state = {
   watchId: null,
   markers: new Map(),
   loopStarted: false,
+  zoneLocked: false,
 };
 
-// تهيئة الخريطة
-const map = L.map('map').setView([34.67, 3.25], 15);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-}).addTo(map);
+// طبقات خريطة تُظهر المباني
+const streetBuildingsLayer = L.tileLayer(
+  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+  { maxZoom: 20, attribution: '&copy; OpenStreetMap &copy; CARTO' }
+);
+
+const satelliteBuildingsLayer = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 19, attribution: '&copy; Esri' }
+);
+
+// تهيئة الخريطة مع إظهار المباني افتراضياً
+const map = L.map('map', {
+  layers: [streetBuildingsLayer],
+}).setView([34.67, 3.25], 16);
+
+L.control.layers(
+  {
+    'المباني والشوارع': streetBuildingsLayer,
+    'أقمار صناعية (مبانٍ حقيقية)': satelliteBuildingsLayer,
+  },
+  null,
+  { position: 'topright' }
+).addTo(map);
+
 let zoneCircle = null;
+
+function lockMapToZone(circle) {
+  if (!circle) return;
+  state.zoneLocked = true;
+
+  const bounds = circle.getBounds().pad(0.15);
+  map.fitBounds(bounds, { animate: false });
+  map.setMaxBounds(bounds);
+  map.options.maxBoundsViscosity = 1.0;
+
+  map.dragging.disable();
+  map.touchZoom.disable();
+  map.doubleClickZoom.disable();
+  map.scrollWheelZoom.disable();
+  map.boxZoom.disable();
+  map.keyboard.disable();
+  if (map.tapHold) map.tapHold.disable();
+  if (map.zoomControl) map.removeControl(map.zoomControl);
+}
 
 function distanceMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
@@ -43,17 +83,22 @@ function setStatusText(text) {
   document.getElementById('statusBar').textContent = text;
 }
 
-function drawZone(lat, lng, radius) {
+function drawZone(lat, lng, radius, shouldLock = true) {
   if (!zoneCircle) {
     zoneCircle = L.circle([lat, lng], {
       radius,
       color: '#16a34a',
       fillOpacity: 0.12,
     }).addTo(map);
-    map.setView([lat, lng], 16);
   } else {
     zoneCircle.setLatLng([lat, lng]);
     zoneCircle.setRadius(radius);
+  }
+
+  if (shouldLock) {
+    lockMapToZone(zoneCircle);
+  } else if (!state.zoneLocked) {
+    map.setView([lat, lng], 16);
   }
 }
 
@@ -63,6 +108,10 @@ document.querySelectorAll('.radius-btn').forEach((btn) => {
     document.querySelectorAll('.radius-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.radius = Number(btn.dataset.r);
+
+    if (state.zone) {
+      drawZone(state.zone.lat, state.zone.lng, state.radius, false);
+    }
 
     if (state.roomCode) {
       await supabase
@@ -120,7 +169,7 @@ document.getElementById('joinBtn').addEventListener('click', async () => {
         zone_vote: state.radius,
       });
 
-      drawZone(state.zone.lat, state.zone.lng, state.zone.radius);
+      drawZone(state.zone.lat, state.zone.lng, state.zone.radius, true);
       subscribeRoom(code);
       setStatusText(`دخلت الغرفة ${code} | بانتظار البدء`);
     },
@@ -168,7 +217,7 @@ function subscribeRoom(code) {
           lng: room.center_lng,
           radius: room.radius_meters,
         };
-        drawZone(room.center_lat, room.center_lng, room.radius_meters);
+        drawZone(room.center_lat, room.center_lng, room.radius_meters, true);
         if (room.status === 'playing') startRadarLoop();
       }
     )
@@ -259,3 +308,4 @@ function startRadarLoop() {
   runBurst();
   setInterval(runBurst, CYCLE_MS);
 }
+
