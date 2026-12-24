@@ -7,6 +7,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const CYCLE_MS = 40000; // كل 40 ثانية
 const PING_MS = 5000;   // بث لمدة 5 ثوانٍ
 const GRACE_SEC = 6;    // مهلة سماح قصيرة ضد خطأ GPS قبل إعلان الخسارة
+const MAX_ACCURACY_M = 120; // حد دقة مؤقت لتفادي تجاهل القراءات داخل المباني
 
 const state = {
   playerId: crypto.randomUUID(),
@@ -102,6 +103,50 @@ function drawZone(lat, lng, radius, shouldLock = true) {
   }
 }
 
+function upsertPlayerMarker(p) {
+  if (!p || !p.id) return;
+
+  if (p.status === 'eliminated' || p.lat == null || p.lng == null) {
+    if (state.markers.has(p.id)) {
+      map.removeLayer(state.markers.get(p.id));
+      state.markers.delete(p.id);
+    }
+    return;
+  }
+
+  const color = p.role === 'hunter' ? '#ef4444' : '#3b82f6';
+  const isSelf = p.id === state.playerId;
+  const label = p.name || 'لاعب';
+
+  if (!state.markers.has(p.id)) {
+    const m = L.circleMarker([p.lat, p.lng], {
+      radius: isSelf ? 9 : 8,
+      color: isSelf ? '#ffffff' : color,
+      weight: isSelf ? 2.5 : 1.5,
+      fillColor: color,
+      fillOpacity: 0.95,
+    }).addTo(map);
+    m.bindTooltip(isSelf ? `${label} (أنت)` : label);
+    state.markers.set(p.id, m);
+  } else {
+    const m = state.markers.get(p.id);
+    m.setLatLng([p.lat, p.lng]);
+    m.setStyle({
+      color: isSelf ? '#ffffff' : color,
+      fillColor: color,
+    });
+  }
+}
+
+async function loadRoomPlayers(code) {
+  const { data: players } = await supabase
+    .from('players')
+    .select('id, name, role, status, lat, lng')
+    .eq('room_code', code);
+
+  (players || []).forEach(upsertPlayerMarker);
+}
+
 // 1. أزرار التصويت على الدائرة (100 / 200 / 300)
 document.querySelectorAll('.radius-btn').forEach((btn) => {
   btn.addEventListener('click', async () => {
@@ -134,7 +179,7 @@ document.getElementById('joinBtn').addEventListener('click', async () => {
 
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
-      const { latitude, longitude } = pos.coords;
+      const { latitude, longitude, accuracy } = pos.coords;
 
       const { data: existing } = await supabase
         .from('rooms')
@@ -160,16 +205,24 @@ document.getElementById('joinBtn').addEventListener('click', async () => {
         };
       }
 
-      await supabase.from('players').upsert({
+      const selfPlayer = {
         id: state.playerId,
         room_code: code,
         name,
         role,
         status: 'active',
         zone_vote: state.radius,
-      });
+        lat: latitude,
+        lng: longitude,
+        accuracy,
+        updated_at: new Date().toISOString(),
+      };
+
+      await supabase.from('players').upsert(selfPlayer);
+      upsertPlayerMarker(selfPlayer);
 
       drawZone(state.zone.lat, state.zone.lng, state.zone.radius, true);
+      await loadRoomPlayers(code);
       subscribeRoom(code);
       setStatusText(`دخلت الغرفة ${code} | بانتظار البدء`);
     },
@@ -225,29 +278,7 @@ function subscribeRoom(code) {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'players', filter: `room_code=eq.${code}` },
       (payload) => {
-        const p = payload.new;
-        if (!p) return;
-
-        if (p.status === 'eliminated' || !p.lat || !p.lng) {
-          if (state.markers.has(p.id)) {
-            map.removeLayer(state.markers.get(p.id));
-            state.markers.delete(p.id);
-          }
-          return;
-        }
-
-        const color = p.role === 'hunter' ? '#ef4444' : '#3b82f6';
-        if (!state.markers.has(p.id)) {
-          const m = L.circleMarker([p.lat, p.lng], {
-            radius: 8,
-            color,
-            fillOpacity: 0.9,
-          }).addTo(map);
-          m.bindTooltip(p.name);
-          state.markers.set(p.id, m);
-        } else {
-          state.markers.get(p.id).setLatLng([p.lat, p.lng]);
-        }
+        upsertPlayerMarker(payload.new);
       }
     )
     .subscribe();
@@ -265,7 +296,7 @@ function startRadarLoop() {
     state.watchId = navigator.geolocation.watchPosition(
       async (pos) => {
         const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-        if (accuracy > 40) return;
+        if (accuracy > MAX_ACCURACY_M) return;
 
         const dist = distanceMeters(lat, lng, state.zone.lat, state.zone.lng);
         let newStatus = 'active';
@@ -281,16 +312,28 @@ function startRadarLoop() {
           state.outSince = null;
         }
 
+        const nextLat = newStatus === 'eliminated' ? null : lat;
+        const nextLng = newStatus === 'eliminated' ? null : lng;
+
         await supabase
           .from('players')
           .update({
             status: newStatus,
-            lat: newStatus === 'eliminated' ? null : lat,
-            lng: newStatus === 'eliminated' ? null : lng,
+            lat: nextLat,
+            lng: nextLng,
             accuracy,
             updated_at: new Date().toISOString(),
           })
           .eq('id', state.playerId);
+
+        upsertPlayerMarker({
+          id: state.playerId,
+          name: document.getElementById('playerName').value.trim() || 'لاعب',
+          role: state.role,
+          status: newStatus,
+          lat: nextLat,
+          lng: nextLng,
+        });
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
@@ -308,4 +351,3 @@ function startRadarLoop() {
   runBurst();
   setInterval(runBurst, CYCLE_MS);
 }
-
