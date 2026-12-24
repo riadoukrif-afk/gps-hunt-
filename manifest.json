@@ -1,0 +1,21 @@
+{
+  "name": "GPS Hunt - لعبة المطاردة",
+  "short_name": "GPS Hunt",
+  "description": "لعبة مطاردة جماعية تعتمد على GPS مع منطقة لعب مثبتة وخريطة للمباني.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/gps-hunt-/",
+  "scope": "/gps-hunt-/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/854/854878.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
