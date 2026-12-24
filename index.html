@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>لعبة المطاردة GPS</title>
 
-  <!-- إعدادات PWA للتثبيت كتطبيق -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -34,19 +33,18 @@
       z-index: 1;
     }
 
-    /* شريط الحالة العلوي العائم */
     #statusBar {
       position: fixed;
-      top: 12px;
-      right: 12px;
-      left: 112px;
+      top: 10px;
+      right: 10px;
+      left: 106px;
       z-index: 1000;
       background: rgba(2, 6, 23, 0.88);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 14px;
-      padding: 10px 14px;
-      font-size: 13px;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
       font-weight: 700;
       text-align: right;
       white-space: nowrap;
@@ -54,56 +52,52 @@
       text-overflow: ellipsis;
     }
 
-    /* زر طي/إظهار لوحة التحكم */
     #togglePanelBtn {
       position: fixed;
-      top: 12px;
-      left: 12px;
+      top: 10px;
+      left: 10px;
       z-index: 1001;
       background: rgba(15, 23, 42, 0.92);
       color: #f8fafc;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 14px;
-      padding: 10px 12px;
-      font-size: 13px;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    /* ضبط مبدّل طبقات الخريطة ليتناسب مع الواجهة الداكنة */
     .leaflet-top.leaflet-right {
-      top: 64px;
-      right: 12px;
+      top: 56px;
+      right: 10px;
       z-index: 999;
     }
     .leaflet-control-layers {
       background: rgba(15, 23, 42, 0.92) !important;
       color: #f8fafc !important;
       border: 1px solid rgba(255, 255, 255, 0.14) !important;
-      border-radius: 12px !important;
+      border-radius: 10px !important;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
     }
     .leaflet-control-layers-expanded {
-      padding: 10px 12px !important;
-      font-size: 13px;
+      padding: 8px 10px !important;
+      font-size: 12px;
     }
 
-    /* لوحة التحكم السفلية العائمة */
     #panel {
       position: fixed;
-      bottom: 12px;
-      left: 12px;
-      right: 12px;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
       z-index: 1000;
-      padding: 14px;
+      padding: 10px;
       display: grid;
-      gap: 9px;
-      background: rgba(15, 23, 42, 0.92);
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.94);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 18px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      transition: transform 0.25s ease, opacity 0.25s ease;
+      border-radius: 14px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
     }
 
     #panel.collapsed {
@@ -112,18 +106,20 @@
 
     .row {
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .row > * {
-      flex: 1;
-      min-width: 0;
+      flex: 1 1 0;
+      min-width: 110px;
     }
 
     input, select, button {
-      padding: 11px 12px;
-      border-radius: 10px;
+      padding: 8px 9px;
+      border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 14px;
+      font-size: 12.5px;
+      white-space: nowrap;
       outline: none;
     }
 
@@ -146,6 +142,7 @@
     button.radius-btn {
       background: #334155;
       color: #e2e8f0;
+      min-width: 0;
     }
 
     button.radius-btn.active {
@@ -157,11 +154,14 @@
     #joinBtn {
       background: #2563eb;
       color: #fff;
+      flex: 1.2 1 140px;
     }
 
     #startBtn {
       background: #eab308;
       color: #0f172a;
+      padding: 9px 10px;
+      font-size: 13px;
     }
   </style>
 </head>
