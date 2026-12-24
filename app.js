@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const SUPABASE_URL =  'https://ehrvjkxlmbopcjilseocl.supabase.co';
-const SUPABASE_ANON_KEY='sb_publishable_EEWA6DKPVmLGzoIQuQDrgg_TzYA1qRk';
+const SUPABASE_URL = 'https://ehrvjkxlmbopcjilseocl.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_EEWA6DKPVmLGzoIQuQDrgg_TzYA1qRk';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const CYCLE_MS = 40000; // كل 40 ثانية
@@ -19,6 +19,7 @@ const state = {
   watchId: null,
   markers: new Map(),
   loopStarted: false,
+  mapLocked: false,
 };
 
 // تهيئة الخريطة
@@ -27,6 +28,44 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
 }).addTo(map);
 let zoneCircle = null;
+
+// دالة تثبيت الخريطة على منطقة اللعب
+function lockMapToZone(layer) {
+  if (!layer) return;
+  const bounds = layer.getBounds();
+
+  // ضبط الخريطة لتُظهر الدائرة كاملة في المنتصف
+  map.fitBounds(bounds, { padding: [20, 20] });
+
+  // إيقاف جميع حركات السحب والتكبير/التصغير
+  map.dragging.disable();
+  map.touchZoom.disable();
+  map.doubleClickZoom.disable();
+  map.scrollWheelZoom.disable();
+  map.boxZoom.disable();
+  map.keyboard.disable();
+  if (map.tap) map.tap.disable();
+
+  // إخفاء أزرار التكبير والتصغير (+/-)
+  if (map.zoomControl) map.zoomControl.remove();
+
+  // تقييد الحدود داخل منطقة اللعب
+  map.setMaxBounds(bounds);
+  state.mapLocked = true;
+}
+
+// دالة فك التثبيت (إن احتجتها عند بدء جولة جديدة لاحقاً)
+function unlockMap() {
+  map.dragging.enable();
+  map.touchZoom.enable();
+  map.doubleClickZoom.enable();
+  map.scrollWheelZoom.enable();
+  map.boxZoom.enable();
+  map.keyboard.enable();
+  if (map.tap) map.tap.enable();
+  map.setMaxBounds(null);
+  state.mapLocked = false;
+}
 
 function distanceMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
@@ -50,10 +89,17 @@ function drawZone(lat, lng, radius) {
       color: '#16a34a',
       fillOpacity: 0.12,
     }).addTo(map);
-    map.setView([lat, lng], 16);
   } else {
     zoneCircle.setLatLng([lat, lng]);
     zoneCircle.setRadius(radius);
+  }
+
+  // إذا كانت اللعبة قد بدأت أو المنطقة محددّة، ثبّت الخريطة عليها
+  if (state.mapLocked) {
+    map.fitBounds(zoneCircle.getBounds(), { padding: [20, 20] });
+    map.setMaxBounds(zoneCircle.getBounds());
+  } else {
+    map.setView([lat, lng], 16);
   }
 }
 
@@ -121,6 +167,9 @@ document.getElementById('joinBtn').addEventListener('click', async () => {
       });
 
       drawZone(state.zone.lat, state.zone.lng, state.zone.radius);
+      // تثبيت الخريطة مباشرة عند تحديد منطقة اللعب
+      lockMapToZone(zoneCircle);
+
       subscribeRoom(code);
       setStatusText(`دخلت الغرفة ${code} | بانتظار البدء`);
     },
@@ -169,7 +218,11 @@ function subscribeRoom(code) {
           radius: room.radius_meters,
         };
         drawZone(room.center_lat, room.center_lng, room.radius_meters);
-        if (room.status === 'playing') startRadarLoop();
+        // تثبيت الخريطة مجدداً على نصف القطر النهائي بعد بدء الجولة
+        if (room.status === 'playing') {
+          lockMapToZone(zoneCircle);
+          startRadarLoop();
+        }
       }
     )
     .on(
