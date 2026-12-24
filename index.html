@@ -2,24 +2,165 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>لعبة المطاردة GPS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #fff; }
-    #panel { padding: 12px; display: grid; gap: 8px; background: #1e293b; }
-    button, input, select { padding: 10px; border-radius: 8px; border: none; font-size: 15px; }
-    button { background: #16a34a; color: #fff; font-weight: bold; cursor: pointer; }
-    button.radius-btn { background: #334155; }
-    button.radius-btn.active { background: #2563eb; }
-    #map { height: 60vh; width: 100%; }
-    #statusBar { padding: 10px; text-align: center; font-weight: bold; background: #020617; }
-    .row { display: flex; gap: 6px; }
-    .row > * { flex: 1; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+      color: #f8fafc;
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* شريط الحالة العلوي العائم */
+    #statusBar {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      left: 112px;
+      z-index: 1000;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* زر طي/إظهار لوحة التحكم */
+    #togglePanelBtn {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 1001;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* ضبط مبدّل طبقات الخريطة ليتناسب مع الواجهة الداكنة */
+    .leaflet-top.leaflet-right {
+      top: 64px;
+      right: 12px;
+      z-index: 999;
+    }
+    .leaflet-control-layers {
+      background: rgba(15, 23, 42, 0.92) !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+    }
+    .leaflet-control-layers-expanded {
+      padding: 10px 12px !important;
+      font-size: 13px;
+    }
+
+    /* لوحة التحكم السفلية العائمة */
+    #panel {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 1000;
+      padding: 14px;
+      display: grid;
+      gap: 9px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    #panel.collapsed {
+      display: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    .row > * {
+      flex: 1;
+      min-width: 0;
+    }
+
+    input, select, button {
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 14px;
+      outline: none;
+    }
+
+    input, select {
+      background: #1e293b;
+      color: #f8fafc;
+    }
+
+    input::placeholder {
+      color: #94a3b8;
+    }
+
+    button {
+      background: #16a34a;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.radius-btn {
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    button.radius-btn.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #60a5fa;
+    }
+
+    #joinBtn {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    #startBtn {
+      background: #eab308;
+      color: #0f172a;
+    }
   </style>
 </head>
 <body>
   <div id="statusBar">الحالة: في الانتظار | الرادار: --</div>
+  <button id="togglePanelBtn" type="button">إخفاء اللوحة</button>
+
+  <div id="map"></div>
 
   <div id="panel">
     <div class="row">
@@ -31,19 +172,25 @@
         <option value="runner">هارب</option>
         <option value="hunter">مطارد / حكم</option>
       </select>
-      <button id="joinBtn">دخول / إنشاء غرفة</button>
+      <button id="joinBtn" type="button">دخول / إنشاء غرفة</button>
     </div>
     <div class="row">
-      <button class="radius-btn" data-r="100">100 متر</button>
-      <button class="radius-btn active" data-r="200">200 متر</button>
-      <button class="radius-btn" data-r="300">300 متر</button>
+      <button class="radius-btn" type="button" data-r="100">100 متر</button>
+      <button class="radius-btn active" type="button" data-r="200">200 متر</button>
+      <button class="radius-btn" type="button" data-r="300">300 متر</button>
     </div>
-    <button id="startBtn" style="background:#eab308; color:#000;">بدء الجولة (للمضيف)</button>
+    <button id="startBtn" type="button">بدء الجولة (للمضيف)</button>
   </div>
-
-  <div id="map"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="./app.js"></script>
+  <script>
+    const panel = document.getElementById('panel');
+    const toggleBtn = document.getElementById('togglePanelBtn');
+    toggleBtn.addEventListener('click', () => {
+      const isCollapsed = panel.classList.toggle('collapsed');
+      toggleBtn.textContent = isCollapsed ? 'إظهار اللوحة' : 'إخفاء اللوحة';
+    });
+  </script>
 </body>
 </html>
