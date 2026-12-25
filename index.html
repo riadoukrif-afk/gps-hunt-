@@ -232,6 +232,16 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    window.addEventListener('error', (e) => {
+      const bar = document.getElementById('statusBar');
+      if (bar) bar.textContent = 'خطأ: ' + (e.message || 'غير معروف');
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const bar = document.getElementById('statusBar');
+      if (bar) bar.textContent = 'خطأ وعد: ' + (e.reason?.message || String(e.reason));
+    });
+  </script>
   <script type="module" src="./app.js"></script>
   <script>
     const panel = document.getElementById('panel');
