@@ -242,6 +242,10 @@
       }
     }
 
+    if (!window.L) {
+      showErr('فشل تحميل Leaflet من CDN');
+    }
+
     window.addEventListener('error', (e) => {
       const file = e.filename ? e.filename.split('/').pop() : 'script';
       showErr(`خطأ (${file}:${e.lineno || '?'}): ${e.message || 'غير معروف'}`);
@@ -258,7 +262,7 @@
       }).catch(() => {});
     }
   </script>
-  <script type="module" src="./app.js?v=20261225"></script>
+  <script type="module" src="./app.js?v=20261225-3"></script>
   <script>
     const panel = document.getElementById('panel');
     const toggleBtn = document.getElementById('togglePanelBtn');
