@@ -39,17 +39,18 @@
       right: 10px;
       left: 106px;
       z-index: 1000;
-      background: rgba(2, 6, 23, 0.88);
+      background: rgba(2, 6, 23, 0.92);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px;
       padding: 8px 12px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       text-align: right;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      line-height: 1.35;
+      max-height: 52px;
+      overflow-y: auto;
     }
 
     #togglePanelBtn {
@@ -68,7 +69,7 @@
     }
 
     .leaflet-top.leaflet-right {
-      top: 56px;
+      top: 64px;
       right: 10px;
       z-index: 999;
     }
@@ -233,16 +234,31 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    function showErr(msg) {
+      const bar = document.getElementById('statusBar');
+      if (bar) {
+        bar.title = msg;
+        bar.textContent = msg;
+      }
+    }
+
     window.addEventListener('error', (e) => {
-      const bar = document.getElementById('statusBar');
-      if (bar) bar.textContent = 'خطأ: ' + (e.message || 'غير معروف');
-    });
+      const file = e.filename ? e.filename.split('/').pop() : 'script';
+      showErr(`خطأ (${file}:${e.lineno || '?'}): ${e.message || 'غير معروف'}`);
+    }, true);
+
     window.addEventListener('unhandledrejection', (e) => {
-      const bar = document.getElementById('statusBar');
-      if (bar) bar.textContent = 'خطأ وعد: ' + (e.reason?.message || String(e.reason));
+      const msg = e.reason?.message || String(e.reason || 'Promise error');
+      showErr('وعد: ' + msg);
     });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister());
+      }).catch(() => {});
+    }
   </script>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261225"></script>
   <script>
     const panel = document.getElementById('panel');
     const toggleBtn = document.getElementById('togglePanelBtn');
